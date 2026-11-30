@@ -11,9 +11,9 @@ class ChordDiagramPainter extends CustomPainter {
 
   ChordDiagramPainter({
     required this.chord,
-    this.lineColor = Color(0xDD000000),
+    this.lineColor = const Color(0xDD000000),
     this.dotColor = const Color(0xFF4F46E5),
-    this.textColor = Color(0xDD000000),
+    this.textColor = const Color(0xDD000000),
     this.stringSpacing = 24.0,
     this.fretSpacing = 28.0,
   });

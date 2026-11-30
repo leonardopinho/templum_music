@@ -13,9 +13,9 @@ class TablaturePainter extends CustomPainter {
 
   TablaturePainter({
     required this.layout,
-    this.lineColor = Color(0xDD000000),
-    this.numberColor = Color(0xFF000000),
-    this.backgroundColor = Color(0xFFFFFFFF),
+    this.lineColor = const Color(0xDD000000),
+    this.numberColor = const Color(0xFF000000),
+    this.backgroundColor = const Color(0xFFFFFFFF),
     this.highlightColor = const Color(0xFF2563EB),
     this.showPlaybackCursor = true,
     this.playbackBeat,

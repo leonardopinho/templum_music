@@ -13,9 +13,9 @@ class ChordDiagramView extends StatelessWidget {
   const ChordDiagramView({
     super.key,
     required this.chord,
-    this.lineColor = Color(0xDD000000),
+    this.lineColor = const Color(0xDD000000),
     this.dotColor = const Color(0xFF4F46E5), // Indigo accent
-    this.textColor = Color(0xDD000000),
+    this.textColor = const Color(0xDD000000),
     this.width = 180.0,
     this.height = 220.0,
   });
