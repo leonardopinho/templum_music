@@ -28,9 +28,8 @@ Add the package dependency to your `pubspec.yaml` file:
 dependencies:
   flutter:
     sdk: flutter
-  templum_music:
-    git: https://github.com/leonardopinho/tenplum_music.git
-  # Optional, for audio playback:
+  templum_music: ^0.3.0
+  # Optional, for audio playback (all platforms):
   templum_music_midi:
     git: https://github.com/leonardopinho/templum_music_midi.git
 ```

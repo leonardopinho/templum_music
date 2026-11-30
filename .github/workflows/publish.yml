@@ -1,0 +1,40 @@
+# Publishes to pub.dev when a version tag (e.g. v0.3.0) is pushed.
+# Requires "Automated publishing" enabled at
+# https://pub.dev/packages/templum_music/admin with:
+#   Repository:  leonardopinho/templum_music
+#   Tag pattern: v{{version}}
+name: Publish to pub.dev
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write # OIDC token used to authenticate with pub.dev
+    steps:
+      - uses: actions/checkout@v4
+
+      # Sets up the pub.dev OIDC credentials.
+      - uses: dart-lang/setup-dart@v1
+
+      # Flutter SDK (this is a Flutter package).
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Check tag matches pubspec version
+        run: |
+          VERSION=$(grep '^version:' pubspec.yaml | awk '{print $2}')
+          if [ "v$VERSION" != "$GITHUB_REF_NAME" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match pubspec version $VERSION"
+            exit 1
+          fi
+
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+      - run: flutter pub publish --force

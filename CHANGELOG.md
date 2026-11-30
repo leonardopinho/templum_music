@@ -1,5 +1,8 @@
 ## 0.3.0
 
+First release on pub.dev since 0.1.2; it also contains the unreleased
+0.2.0 and 0.2.1 changes listed below.
+
 **Breaking changes**
 
 * `Pitch` is now a class (letter + octave + alteration) instead of an enum.
