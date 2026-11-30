@@ -36,10 +36,10 @@ dependencies:
   cupertino_icons: ^1.0.8
   templum_music:
     path: ../
-  templum_music_midi:
-    git: https://github.com/leonardopinho/templum_music_midi.git
+  templum_music_midi: ^0.1.0
 
-# templum_music_midi depends on templum_music via git; always use this checkout.
+# Always use this checkout of templum_music (templum_music_midi depends on the
+# hosted version).
 dependency_overrides:
   templum_music:
     path: ../

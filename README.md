@@ -30,8 +30,7 @@ dependencies:
     sdk: flutter
   templum_music: ^0.3.0
   # Optional, for audio playback (all platforms):
-  templum_music_midi:
-    git: https://github.com/leonardopinho/templum_music_midi.git
+  templum_music_midi: ^0.1.0
 ```
 
 Import the library in your Dart code:
@@ -85,8 +84,7 @@ SheetMusicView(
 
 ```yaml
 dependencies:
-  templum_music_midi:
-    git: https://github.com/leonardopinho/templum_music_midi.git
+  templum_music_midi: ^0.1.0
 ```
 
 ```dart
@@ -280,7 +278,7 @@ All components use a shared, clean set of domain models located in `src/models/m
 * **Fretboard** — D Dorian / Dm7 arpeggio exercise lighting up the neck.
 * **Chords** — tap a diagram to strum it; ii–V–I–vi progression playback.
 
-The example depends on `templum_music_midi` from GitHub. To develop both
+The example depends on `templum_music_midi` from pub.dev. To develop both
 packages side by side, add an `example/pubspec_overrides.yaml` (git-ignored):
 
 ```yaml
