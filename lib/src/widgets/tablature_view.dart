@@ -1,28 +1,57 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:templum_music/src/models/musical_models.dart';
 import 'package:templum_music/src/rendering/measure_layout.dart';
+import 'package:templum_music/src/rendering/tablature_layout.dart';
 import 'package:templum_music/src/rendering/tablature_painter.dart';
+
+/// Called when the user taps a tab number (or chord) in a [TablatureView].
+typedef TabNoteTapCallback = void Function(Note note, int measureIndex);
+
+/// Called when the user taps an empty string cell — the building block for an
+/// editor: [string] is 1-based, [beat] is the position inside the measure.
+typedef TabCellTapCallback =
+    void Function(int measureIndex, int string, double beat);
 
 class TablatureView extends StatelessWidget {
   final List<Measure> measures;
+
+  /// Used to place notes that only have pitches; defaults to standard guitar.
+  final Tuning tuning;
   final Color lineColor;
   final Color numberColor;
   final Color backgroundColor;
+  final Color highlightColor;
   final double stringSpacing;
-  final int stringCount;
+
+  /// Number of strings drawn; defaults to [tuning]'s string count.
+  final int? stringCount;
   final double? width;
   final double height;
+
+  /// Absolute beat position (use `ScorePlayer.playhead`); sounding notes are
+  /// highlighted and a cursor is drawn. `null` = not playing (no highlight).
+  final ValueListenable<double?>? playbackBeat;
+  final bool showPlaybackCursor;
+  final TabNoteTapCallback? onNoteTap;
+  final TabCellTapCallback? onCellTap;
 
   const TablatureView({
     super.key,
     required this.measures,
+    this.tuning = Tuning.standardGuitar,
     this.lineColor = Colors.black87,
     this.numberColor = Colors.black,
     this.backgroundColor = Colors.white,
+    this.highlightColor = const Color(0xFF2563EB),
     this.stringSpacing = 14.0,
-    this.stringCount = 6,
+    this.stringCount,
     this.width,
     this.height = 180.0,
+    this.playbackBeat,
+    this.showPlaybackCursor = true,
+    this.onNoteTap,
+    this.onCellTap,
   });
 
   @override
@@ -33,38 +62,54 @@ class TablatureView extends StatelessWidget {
             width ??
             (constraints.maxWidth.isInfinite ? 500.0 : constraints.maxWidth);
 
-        final double availableWidth = finalWidth - 32.0;
-
-        final layout = buildMeasureLayout(
+        final layout = computeTabLayout(
           measures: measures,
-          availableWidth: availableWidth,
-          leftMargin: 40.0,
-          minMeasureWidth: 140.0,
+          width: finalWidth,
+          stringSpacing: stringSpacing,
+          stringCount: stringCount ?? tuning.stringCount,
+          tuning: tuning,
         );
 
         final double finalHeight =
             RenderDimensionEstimator.estimateSystemHeight(
-              lineCount: layout.lineCount,
+              lineCount: layout.systems.length,
               lineSpacing: 120.0,
               extraPadding: 40.0,
               minHeight: height,
             );
 
-        return SizedBox(
-          width: finalWidth,
-          height: finalHeight,
-          child: CustomPaint(
-            size: Size(finalWidth, finalHeight),
-            painter: TablaturePainter(
-              measures: measures,
-              lineColor: lineColor,
-              numberColor: numberColor,
-              backgroundColor: backgroundColor,
-              stringSpacing: stringSpacing,
-              stringCount: stringCount,
-            ),
+        Widget child = CustomPaint(
+          size: Size(finalWidth, finalHeight),
+          painter: TablaturePainter(
+            layout: layout,
+            lineColor: lineColor,
+            numberColor: numberColor,
+            backgroundColor: backgroundColor,
+            highlightColor: highlightColor,
+            showPlaybackCursor: showPlaybackCursor,
+            playbackBeat: playbackBeat,
           ),
         );
+
+        if (onNoteTap != null || onCellTap != null) {
+          child = GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapUp: (details) {
+              final hit = layout.hitTest(details.localPosition);
+              if (hit != null) {
+                onNoteTap?.call(hit.note, hit.measureIndex);
+                return;
+              }
+              final cell = layout.cellAt(details.localPosition);
+              if (cell != null) {
+                onCellTap?.call(cell.measureIndex, cell.string, cell.beat);
+              }
+            },
+            child: child,
+          );
+        }
+
+        return SizedBox(width: finalWidth, height: finalHeight, child: child);
       },
     );
   }

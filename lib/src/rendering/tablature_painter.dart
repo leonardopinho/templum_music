@@ -1,85 +1,67 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:templum_music/src/models/musical_models.dart';
-import 'package:templum_music/src/rendering/measure_layout.dart';
+import 'package:templum_music/src/rendering/tablature_layout.dart';
 
 class TablaturePainter extends CustomPainter {
-  final List<Measure> measures;
+  final TabLayout layout;
   final Color lineColor;
   final Color numberColor;
   final Color backgroundColor;
-  final double stringSpacing;
-  final int stringCount;
+  final Color highlightColor;
+  final bool showPlaybackCursor;
+  final ValueListenable<double?>? playbackBeat;
 
   TablaturePainter({
-    required this.measures,
+    required this.layout,
     this.lineColor = Colors.black87,
     this.numberColor = Colors.black,
     this.backgroundColor = Colors.white,
-    this.stringSpacing = 14.0,
-    this.stringCount = 6,
-  });
+    this.highlightColor = const Color(0xFF2563EB),
+    this.showPlaybackCursor = true,
+    this.playbackBeat,
+  }) : super(repaint: playbackBeat);
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (measures.isEmpty) return;
+    if (layout.systems.isEmpty) return;
+    final beat = playbackBeat?.value;
 
-    final double width = size.width;
-    const double startX = 16.0;
-    final double endX = width - 16.0;
-    final double availableWidth = endX - startX;
-
-    // Layout configuration
-    const double leftMargin =
-        40.0; // Spacing at the start of each line for TAB label
-    const double minMeasureWidth = 140.0;
-    final layout = buildMeasureLayout(
-      measures: measures,
-      availableWidth: availableWidth,
-      leftMargin: leftMargin,
-      minMeasureWidth: minMeasureWidth,
-    );
-    final lines = layout.lines;
-
-    final Paint linePaint = Paint()
+    final linePaint = Paint()
       ..color = lineColor
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.0;
-
-    final Paint barlinePaint = Paint()
+    final barlinePaint = Paint()
       ..color = lineColor
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2.0;
+    final maskPaint = Paint()
+      ..color = backgroundColor
+      ..style = PaintingStyle.fill;
+    final activeMaskPaint = Paint()
+      ..color = Color.alphaBlend(
+        highlightColor.withValues(alpha: 0.18),
+        backgroundColor,
+      )
+      ..style = PaintingStyle.fill;
 
-    const double lineSpacing = 120.0; // Spacing between systems
-    for (int lineIdx = 0; lineIdx < lines.length; lineIdx++) {
-      final List<Measure> lineMeasures = lines[lineIdx];
-      final double staffCenterY = 50.0 + (lineIdx * lineSpacing);
-
-      // Draw 6 String Lines
-      // Visual top string (index 0) = String 1 (High E)
-      // Visual bottom string (index 5) = String 6 (Low E)
-      final double halfOffset = (stringCount - 1) / 2.0;
-      for (int i = 0; i < stringCount; i++) {
-        double stringY = staffCenterY - (halfOffset - i) * stringSpacing;
+    for (final system in layout.systems) {
+      // Strings: visual top = string 1 (highest).
+      for (var i = 0; i < layout.stringCount; i++) {
+        final y = system.topY + i * layout.stringSpacing;
         canvas.drawLine(
-          Offset(startX, stringY),
-          Offset(endX, stringY),
+          Offset(system.startX, y),
+          Offset(system.endX, y),
           linePaint,
         );
       }
-
-      // Draw start vertical barline
-      double topY = staffCenterY - halfOffset * stringSpacing;
-      double bottomY = staffCenterY + halfOffset * stringSpacing;
       canvas.drawLine(
-        Offset(startX, topY),
-        Offset(startX, bottomY),
+        Offset(system.startX, system.topY),
+        Offset(system.startX, system.bottomY),
         barlinePaint,
       );
 
-      // Draw "TAB" Label
-      final TextPainter tabPainter = TextPainter(
+      // "TAB" label.
+      final tabPainter = TextPainter(
         text: TextSpan(
           text: 'T\nA\nB',
           style: TextStyle(
@@ -90,37 +72,22 @@ class TablaturePainter extends CustomPainter {
           ),
         ),
         textDirection: TextDirection.ltr,
-      );
-      tabPainter.layout();
+      )..layout();
       tabPainter.paint(
         canvas,
-        Offset(startX + 8.0, staffCenterY - tabPainter.height / 2.0),
+        Offset(system.startX + 8.0, system.centerY - tabPainter.height / 2.0),
       );
 
-      // Draw Measures
-      final double measuresAreaWidth = availableWidth - leftMargin;
-      final double measureWidth = measuresAreaWidth / lineMeasures.length;
-
-      for (int mIdx = 0; mIdx < lineMeasures.length; mIdx++) {
-        final Measure measure = lineMeasures[mIdx];
-        final double measureStartX =
-            startX + leftMargin + (mIdx * measureWidth);
-        final double measureEndX = measureStartX + measureWidth;
-
-        // Draw barline at the end of the measure
+      for (final m in system.measures) {
         canvas.drawLine(
-          Offset(measureEndX, topY),
-          Offset(measureEndX, bottomY),
+          Offset(m.endX, system.topY),
+          Offset(m.endX, system.bottomY),
           barlinePaint,
         );
-
-        // Draw double barline for last measure
-        final bool isLastMeasure =
-            (lineIdx == lines.length - 1) && (mIdx == lineMeasures.length - 1);
-        if (isLastMeasure) {
+        if (m.isLast) {
           canvas.drawLine(
-            Offset(measureEndX - 4, topY),
-            Offset(measureEndX - 4, bottomY),
+            Offset(m.endX - 4, system.topY),
+            Offset(m.endX - 4, system.bottomY),
             Paint()
               ..color = lineColor
               ..style = PaintingStyle.stroke
@@ -128,58 +95,59 @@ class TablaturePainter extends CustomPainter {
           );
         }
 
-        // Draw notes
-        for (final Note note in measure.notes) {
-          if (note.isRest || note.string == null || note.fret == null) continue;
-
-          // Calculate horizontal note x position
-          final double beatRatio = note.startBeat / measure.beatsPerMeasure;
-          final double noteX =
-              measureStartX + 20.0 + beatRatio * (measureWidth - 40.0);
-
-          // Calculate vertical position (string 1 at top, string 6 at bottom)
-          final int stringIndex = note.string! - 1;
-          final double noteY =
-              staffCenterY - (halfOffset - stringIndex) * stringSpacing;
-
-          // Draw a masking circle to erase the line under the number
-          final Paint maskPaint = Paint()
-            ..color = backgroundColor
-            ..style = PaintingStyle.fill;
-          canvas.drawCircle(Offset(noteX, noteY), 8.5, maskPaint);
-
-          // Draw Fret Number
-          final TextPainter fretPainter = TextPainter(
-            text: TextSpan(
-              text: note.fret.toString(),
-              style: TextStyle(
-                color: numberColor,
-                fontSize: 12.0,
-                fontWeight: FontWeight.bold,
+        for (final n in m.notes) {
+          final active = beat != null && n.isSoundingAt(beat);
+          for (final mark in n.marks) {
+            canvas.drawCircle(
+              mark.center,
+              8.5,
+              active ? activeMaskPaint : maskPaint,
+            );
+            final tp = TextPainter(
+              text: TextSpan(
+                text: mark.fret.toString(),
+                style: TextStyle(
+                  color: active ? highlightColor : numberColor,
+                  fontSize: 12.0,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
-            ),
-            textDirection: TextDirection.ltr,
-          );
-          fretPainter.layout();
-          fretPainter.paint(
-            canvas,
-            Offset(
-              noteX - fretPainter.width / 2,
-              noteY - fretPainter.height / 2,
-            ),
-          );
+              textDirection: TextDirection.ltr,
+            )..layout();
+            tp.paint(
+              canvas,
+              Offset(
+                mark.center.dx - tp.width / 2,
+                mark.center.dy - tp.height / 2,
+              ),
+            );
+          }
         }
+      }
+    }
+
+    // Playback cursor.
+    if (showPlaybackCursor && beat != null) {
+      final c = layout.cursorAt(beat);
+      if (c != null) {
+        canvas.drawLine(
+          Offset(c.x, c.top),
+          Offset(c.x, c.bottom),
+          Paint()
+            ..color = highlightColor.withValues(alpha: 0.7)
+            ..strokeWidth = 2.0,
+        );
       }
     }
   }
 
   @override
-  bool shouldRepaint(covariant TablaturePainter oldDelegate) {
-    return !listEquals(oldDelegate.measures, measures) ||
-        oldDelegate.lineColor != lineColor ||
-        oldDelegate.numberColor != numberColor ||
-        oldDelegate.backgroundColor != backgroundColor ||
-        oldDelegate.stringSpacing != stringSpacing ||
-        oldDelegate.stringCount != stringCount;
-  }
+  bool shouldRepaint(covariant TablaturePainter oldDelegate) =>
+      !identical(oldDelegate.layout, layout) ||
+      oldDelegate.lineColor != lineColor ||
+      oldDelegate.numberColor != numberColor ||
+      oldDelegate.backgroundColor != backgroundColor ||
+      oldDelegate.highlightColor != highlightColor ||
+      oldDelegate.showPlaybackCursor != showPlaybackCursor ||
+      oldDelegate.playbackBeat != playbackBeat;
 }

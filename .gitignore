@@ -29,3 +29,7 @@ migrate_working_dir/
 .flutter-plugins-dependencies
 /build/
 /coverage/
+.backup_pre_0.3.0/
+
+# Local dependency overrides
+pubspec_overrides.yaml

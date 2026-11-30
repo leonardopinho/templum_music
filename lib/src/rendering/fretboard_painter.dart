@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:templum_music/src/models/musical_models.dart';
 import 'package:templum_music/src/widgets/custom_fretboard.dart';
 
 class FretboardPainter extends CustomPainter {
@@ -17,6 +18,14 @@ class FretboardPainter extends CustomPainter {
   // Tapped note state
   final int? tappedString;
   final int? tappedFret;
+
+  /// Positions sounding right now (e.g. from a ScorePlayer), drawn with a
+  /// steady glow. Several at once for chords.
+  final List<TabPosition> activePositions;
+
+  // Flash note state (programmatic, e.g. from a scale player).
+  final FretboardFlashNote? flashNote;
+  final double flashProgress;
 
   // Style customization
   final FretboardStyle style;
@@ -37,6 +46,9 @@ class FretboardPainter extends CustomPainter {
     required this.style,
     this.tappedString,
     this.tappedFret,
+    this.flashNote,
+    this.flashProgress = 0,
+    this.activePositions = const [],
   });
 
   @override
@@ -266,6 +278,69 @@ class FretboardPainter extends CustomPainter {
         canvas.drawCircle(Offset(x, y), 18.0, glowPaint);
       }
     }
+
+    // Active (sounding) positions — steady filled glow + ring.
+    for (final pos in activePositions) {
+      final int stringIdx = pos.string - 1;
+      if (stringIdx < 0 || stringIdx >= stringCount) continue;
+      if (pos.fret < startFret || pos.fret > endFret) continue;
+      if (pos.fret == 0 && !showOpenStrings) continue;
+      final double y = topMargin + stringIdx * stringSpacing;
+      final double x = pos.fret == 0
+          ? 10.0 + (openStringAreaWidth / 2)
+          : leftEdge + (pos.fret - _firstDisplayedFret) * fretWidth + fretWidth / 2;
+      canvas.drawCircle(
+        Offset(x, y),
+        19.0,
+        Paint()
+          ..color = style.glowColor.withValues(alpha: 0.45)
+          ..style = PaintingStyle.fill,
+      );
+      canvas.drawCircle(
+        Offset(x, y),
+        19.0,
+        Paint()
+          ..color = style.glowColor
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3.0,
+      );
+    }
+
+    // Draw Flash Note (animated, programmatic) — expanding ring + filled glow.
+    if (flashNote != null && flashProgress > 0) {
+      final flash = flashNote!;
+      final int stringIdx = flash.string - 1;
+      if (stringIdx >= 0 && stringIdx < stringCount &&
+          flash.fret >= startFret && flash.fret <= endFret) {
+        final double y = topMargin + stringIdx * stringSpacing;
+        double x;
+        if (flash.fret == 0) {
+          x = 10.0 + (openStringAreaWidth / 2);
+        } else {
+          final double fretLeft =
+              leftEdge + (flash.fret - _firstDisplayedFret) * fretWidth;
+          x = fretLeft + (fretWidth / 2);
+        }
+
+        // Fade out: 1.0 no início -> 0.0 no fim da animação.
+        final double alpha = (1.0 - flashProgress).clamp(0.0, 1.0);
+        // Anel cresce de 16 -> 30 durante a animação.
+        final double ringRadius = 16.0 + 14.0 * flashProgress;
+
+        // Glow preenchido sob o marcador (pouco saturado, complementa o ring).
+        final Paint fillGlow = Paint()
+          ..color = style.glowColor.withValues(alpha: alpha * 0.35)
+          ..style = PaintingStyle.fill;
+        canvas.drawCircle(Offset(x, y), 18.0, fillGlow);
+
+        // Anel expansível.
+        final Paint ringPaint = Paint()
+          ..color = style.glowColor.withValues(alpha: alpha)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3.0;
+        canvas.drawCircle(Offset(x, y), ringRadius, ringPaint);
+      }
+    }
   }
 
   @override
@@ -282,6 +357,9 @@ class FretboardPainter extends CustomPainter {
         oldDelegate.openStringAreaWidth != openStringAreaWidth ||
         oldDelegate.tappedString != tappedString ||
         oldDelegate.tappedFret != tappedFret ||
+        oldDelegate.flashNote != flashNote ||
+        !listEquals(oldDelegate.activePositions, activePositions) ||
+        oldDelegate.flashProgress != flashProgress ||
         oldDelegate.style != style;
   }
 }

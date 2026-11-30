@@ -4,11 +4,12 @@ import 'package:templum_music/templum_music.dart';
 
 void main() {
   group('templum_music Package Tests', () {
-    test('Pitch mapping resolves correct steps for treble clef', () {
-      expect(Pitch.c4.step, equals(-2)); // Middle C
-      expect(Pitch.e4.step, equals(0)); // Bottom line
-      expect(Pitch.b4.step, equals(4)); // Middle line
-      expect(Pitch.f5.step, equals(8)); // Top line
+    test('Pitch mapping resolves correct staff positions for treble clef', () {
+      const clef = ClefType.treble;
+      expect(clef.staffPosition(Pitch.c4), equals(-6)); // Middle C (ledger)
+      expect(clef.staffPosition(Pitch.e4), equals(-4)); // Bottom line
+      expect(clef.staffPosition(Pitch.b4), equals(0)); // Middle line
+      expect(clef.staffPosition(Pitch.f5), equals(4)); // Top line
     });
 
     test('NoteDuration returns correct beat ratios', () {

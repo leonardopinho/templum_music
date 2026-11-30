@@ -1,6 +1,6 @@
 name: templum_music
-description: "A lightweight, vector-based music notation, tablature, interactive fretboard, and chord diagram suite for Flutter."
-version: 0.1.2
+description: "Vector music notation (SMuFL glyphs, multiple clefs, chords), score playback, tablature, interactive fretboard and chord diagrams for Flutter."
+version: 0.3.0
 homepage: https://github.com/leonardopinho/templum_music
 
 environment:

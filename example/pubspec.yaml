@@ -34,7 +34,14 @@ dependencies:
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
-  tenplum_music:
+  templum_music:
+    path: ../
+  templum_music_midi:
+    git: https://github.com/leonardopinho/templum_music_midi.git
+
+# templum_music_midi depends on templum_music via git; always use this checkout.
+dependency_overrides:
+  templum_music:
     path: ../
 
 dev_dependencies:

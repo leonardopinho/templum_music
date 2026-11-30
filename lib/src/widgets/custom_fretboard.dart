@@ -1,5 +1,36 @@
 import 'package:flutter/material.dart';
+import 'package:templum_music/src/models/musical_models.dart';
 import 'package:templum_music/src/rendering/fretboard_painter.dart';
+
+/// Posição a ser destacada programaticamente no braço (ex.: a nota que está
+/// sendo tocada por um sequenciador/scale player).
+///
+/// [string] é 1-indexado (1 = mi agudo, 6 = mi grave); [fret] 0 = corda solta.
+/// [id] identifica de forma única cada disparo: mesmo que duas notas consecutivas
+/// caiam na mesma posição (string, fret), mudar o [id] reinicia a animação.
+@immutable
+class FretboardFlashNote {
+  final int string;
+  final int fret;
+  final Object id;
+
+  const FretboardFlashNote({
+    required this.string,
+    required this.fret,
+    required this.id,
+  });
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is FretboardFlashNote &&
+          string == other.string &&
+          fret == other.fret &&
+          id == other.id;
+
+  @override
+  int get hashCode => Object.hash(string, fret, id);
+}
 
 class FretboardStyle {
   final Color woodColor;
@@ -61,6 +92,15 @@ class CustomFretboard extends StatefulWidget {
   final void Function(String note, int string, int fret)? onNoteTapped;
   final FretboardStyle style;
 
+  /// Posição destacada programaticamente (ex.: nota tocada por um
+  /// sequenciador). Quando muda, um glow animado (fade + expansão) pisca na
+  /// posição dada. Veja [FretboardFlashNote].
+  final FretboardFlashNote? flashNote;
+
+  /// Positions sounding right now (e.g. `ScorePlayer.soundingAt(beat)` mapped
+  /// to their tab positions). Drawn with a steady glow; supports chords.
+  final List<TabPosition> activePositions;
+
   const CustomFretboard({
     super.key,
     this.tuning = const ['E', 'A', 'D', 'G', 'B', 'E'],
@@ -73,6 +113,8 @@ class CustomFretboard extends StatefulWidget {
     this.showOpenStrings = true,
     this.onNoteTapped,
     this.style = const FretboardStyle(),
+    this.flashNote,
+    this.activePositions = const [],
   });
 
   static const List<String> _chromaticSharps = [
@@ -142,9 +184,44 @@ class CustomFretboard extends StatefulWidget {
   State<CustomFretboard> createState() => _CustomFretboardState();
 }
 
-class _CustomFretboardState extends State<CustomFretboard> {
+class _CustomFretboardState extends State<CustomFretboard>
+    with SingleTickerProviderStateMixin {
   int? _tappedString;
   int? _tappedFret;
+
+  late final AnimationController _flashController;
+  FretboardFlashNote? _lastFlash;
+
+  @override
+  void initState() {
+    super.initState();
+    _flashController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 500),
+    );
+    if (widget.flashNote != null) {
+      _lastFlash = widget.flashNote;
+      _flashController.forward(from: 0);
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant CustomFretboard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Reinicia a animação sempre que chega um novo flashNote (com id distinto).
+    if (widget.flashNote != _lastFlash) {
+      _lastFlash = widget.flashNote;
+      if (widget.flashNote != null) {
+        _flashController.forward(from: 0);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _flashController.dispose();
+    super.dispose();
+  }
 
   bool get _showOpenStringsOnCanvas =>
       widget.showOpenStrings && widget.startFret == 0;
@@ -216,23 +293,31 @@ class _CustomFretboardState extends State<CustomFretboard> {
           width: totalWidth,
           height: height,
           margin: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
-          child: CustomPaint(
-            size: Size(totalWidth, height),
-            painter: FretboardPainter(
-              strings: visualStrings,
-              startFret: widget.startFret,
-              endFret: widget.endFret,
-              highlightedNotes: widget.highlightedNotes,
-              rootNote: widget.rootNote,
-              noteDegrees: widget.noteDegrees,
-              showDegrees: widget.showDegrees,
-              showOpenStrings: _showOpenStringsOnCanvas,
-              fretWidth: fretWidth,
-              openStringAreaWidth: openStringAreaWidth,
-              tappedString: _tappedString,
-              tappedFret: _tappedFret,
-              style: widget.style,
-            ),
+          child: AnimatedBuilder(
+            animation: _flashController,
+            builder: (context, _) {
+              return CustomPaint(
+                size: Size(totalWidth, height),
+                painter: FretboardPainter(
+                  strings: visualStrings,
+                  startFret: widget.startFret,
+                  endFret: widget.endFret,
+                  highlightedNotes: widget.highlightedNotes,
+                  rootNote: widget.rootNote,
+                  noteDegrees: widget.noteDegrees,
+                  showDegrees: widget.showDegrees,
+                  showOpenStrings: _showOpenStringsOnCanvas,
+                  fretWidth: fretWidth,
+                  openStringAreaWidth: openStringAreaWidth,
+                  tappedString: _tappedString,
+                  tappedFret: _tappedFret,
+                  flashNote: _lastFlash,
+                  activePositions: widget.activePositions,
+                  flashProgress: _flashController.value,
+                  style: widget.style,
+                ),
+              );
+            },
           ),
         ),
       ),

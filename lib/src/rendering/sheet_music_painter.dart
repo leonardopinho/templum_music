@@ -1,257 +1,164 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
-import 'package:templum_music/src/models/musical_models.dart';
-import 'package:templum_music/src/rendering/measure_layout.dart';
-import 'package:templum_music/src/rendering/music_glyphs.dart';
+import 'package:flutter/rendering.dart';
+import 'package:templum_music/src/rendering/sheet_layout.dart';
+import 'package:templum_music/src/rendering/sheet_music_style.dart';
+import 'package:templum_music/src/rendering/smufl/smufl.dart';
 
+/// Paints a precomputed [SheetLayout] using SMuFL (Bravura) glyphs.
+///
+/// When [playbackBeat] is provided the painter repaints on every change and
+/// colors the sounding notes with [SheetMusicStyle.highlightColor], without
+/// rebuilding any widget.
 class SheetMusicPainter extends CustomPainter {
-  final List<Measure> measures;
-  final Color lineColor;
-  final Color noteColor;
-  final double staffSpaceSize;
+  final SheetLayout layout;
+  final SheetMusicStyle style;
+  final ValueListenable<double?>? playbackBeat;
+  final bool showPlaybackCursor;
 
   SheetMusicPainter({
-    required this.measures,
-    this.lineColor = Colors.black87,
-    this.noteColor = Colors.black,
-    this.staffSpaceSize = 8.0,
-  });
+    required this.layout,
+    this.style = const SheetMusicStyle(),
+    this.playbackBeat,
+    this.showPlaybackCursor = true,
+  }) : super(repaint: playbackBeat);
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (measures.isEmpty) return;
+    final sp = layout.staffSpace;
+    final beat = playbackBeat?.value;
 
-    final double width = size.width;
-    const double startX = 16.0;
-    final double endX = width - 16.0;
-    final double availableWidth = endX - startX;
+    Paint fill(Color c) => Paint()
+      ..color = c
+      ..style = PaintingStyle.fill
+      ..isAntiAlias = true;
 
-    // Layout configuration
-    const double leftMargin =
-        60.0; // Spacing at the start of each line for clef
-    const double minMeasureWidth = 140.0;
-    final layout = buildMeasureLayout(
-      measures: measures,
-      availableWidth: availableWidth,
-      leftMargin: leftMargin,
-      minMeasureWidth: minMeasureWidth,
-    );
-    final lines = layout.lines;
+    final staffPaint = fill(style.staffLineColor);
+    final barPaint = fill(style.barlineColor);
+    final clefPaint = fill(style.clefColor);
+    final timePaint = fill(style.timeSignatureColor);
+    final notePaint = fill(style.noteColor);
+    final stemPaint = fill(style.stemColor);
+    final accPaint = fill(style.accidentalColor);
+    final restPaint = fill(style.restColor);
+    final hiPaint = fill(style.highlightColor);
 
-    final Paint linePaint = Paint()
-      ..color = lineColor
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.0;
+    final staffT = EngravingDefaults.staffLineThickness * sp;
+    final ledgerT = EngravingDefaults.legerLineThickness * sp;
+    final thinT = EngravingDefaults.thinBarlineThickness * sp;
+    final thickT = EngravingDefaults.thickBarlineThickness * sp;
+    final barGap = EngravingDefaults.thinThickBarlineSeparation * sp;
 
-    final Paint barlinePaint = Paint()
-      ..color = lineColor
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.0;
+    Paint glyphPaint(PlacedGlyph g, bool active) {
+      if (active && g.role != GlyphRole.rest) return hiPaint;
+      return switch (g.role) {
+        GlyphRole.clef => clefPaint,
+        GlyphRole.timeSignature => timePaint,
+        GlyphRole.notehead || GlyphRole.flag => notePaint,
+        GlyphRole.accidental => accPaint,
+        GlyphRole.rest => restPaint,
+      };
+    }
 
-    // Draw each line vertically
-    const double lineSpacing = 120.0; // Distance between staff lines vertically
-    for (int lineIdx = 0; lineIdx < lines.length; lineIdx++) {
-      final List<Measure> lineMeasures = lines[lineIdx];
-      final double staffCenterY = 40.0 + (lineIdx * lineSpacing);
+    void drawGlyph(PlacedGlyph g, Paint p) =>
+        Smufl.draw(canvas, g.glyph, g.origin, sp, p, scale: g.scale);
 
-      // Draw the 5 Staff Lines
-      for (int i = 0; i < 5; i++) {
-        double lineY = staffCenterY - (2 - i) * staffSpaceSize;
-        canvas.drawLine(Offset(startX, lineY), Offset(endX, lineY), linePaint);
+    for (final system in layout.systems) {
+      canvas.save();
+      canvas.translate(0, system.middleY);
+
+      // Staff lines.
+      for (var i = -2; i <= 2; i++) {
+        final y = i * sp;
+        canvas.drawRect(
+          Rect.fromLTRB(system.left, y - staffT / 2, system.right, y + staffT / 2),
+          staffPaint,
+        );
       }
 
-      // Draw start vertical barline
-      double topY = staffCenterY - 2 * staffSpaceSize;
-      double bottomY = staffCenterY + 2 * staffSpaceSize;
-      canvas.drawLine(
-        Offset(startX, topY),
-        Offset(startX, bottomY),
-        barlinePaint,
+      // Clef and time signature.
+      Smufl.draw(
+        canvas,
+        system.clefGlyph,
+        system.clefOrigin,
+        sp,
+        clefPaint,
       );
+      for (final g in system.timeSignature) {
+        drawGlyph(g, timePaint);
+      }
 
-      // Draw Treble Clef
-      canvas.save();
-      canvas.translate(startX + 24.0, staffCenterY + staffSpaceSize * 0.5);
-      final Path clefPath = MusicGlyphs.getTrebleClefPath(staffSpaceSize * 4);
-      final Paint clefPaint = Paint()
-        ..color = noteColor
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.0
-        ..strokeCap = StrokeCap.round;
-      canvas.drawPath(clefPath, clefPaint);
-      canvas.restore();
+      final top = -2 * sp - staffT / 2;
+      final bottom = 2 * sp + staffT / 2;
 
-      // Draw Measures in this line
-      final double measuresAreaWidth = availableWidth - leftMargin;
-      final double measureWidth = measuresAreaWidth / lineMeasures.length;
+      for (final m in system.measures) {
+        for (final g in m.prefixGlyphs) {
+          drawGlyph(g, glyphPaint(g, false));
+        }
 
-      for (int mIdx = 0; mIdx < lineMeasures.length; mIdx++) {
-        final Measure measure = lineMeasures[mIdx];
-        final double measureStartX =
-            startX + leftMargin + (mIdx * measureWidth);
-        final double measureEndX = measureStartX + measureWidth;
-
-        // Draw barline at the end of the measure
-        canvas.drawLine(
-          Offset(measureEndX, topY),
-          Offset(measureEndX, bottomY),
-          barlinePaint,
-        );
-
-        // If this is the very last measure in the piece, draw a double barline
-        final bool isLastMeasure =
-            (lineIdx == lines.length - 1) && (mIdx == lineMeasures.length - 1);
-        if (isLastMeasure) {
-          canvas.drawLine(
-            Offset(measureEndX - 4, topY),
-            Offset(measureEndX - 4, bottomY),
-            Paint()
-              ..color = lineColor
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = 4.0,
+        // Barline.
+        if (m.barline == BarlineType.finalBar) {
+          canvas.drawRect(
+            Rect.fromLTRB(m.right - thickT, top, m.right, bottom),
+            barPaint,
+          );
+          final thinRight = m.right - thickT - barGap;
+          canvas.drawRect(
+            Rect.fromLTRB(thinRight - thinT, top, thinRight, bottom),
+            barPaint,
+          );
+        } else {
+          canvas.drawRect(
+            Rect.fromLTRB(m.right - thinT, top, m.right, bottom),
+            barPaint,
           );
         }
 
-        // Draw notes inside this measure
-        for (final Note note in measure.notes) {
-          // Calculate horizontal x position proportional to startBeat
-          final double beatRatio = note.startBeat / measure.beatsPerMeasure;
-          // Leave some margins inside the measure
-          final double noteX =
-              measureStartX + 20.0 + beatRatio * (measureWidth - 40.0);
+        for (final n in m.notes) {
+          final active = beat != null && n.isSoundingAt(beat);
 
-          if (note.isRest) {
-            // Draw Rest
-            final double restY = staffCenterY;
-            MusicGlyphs.paintRest(
-              canvas,
-              noteX,
-              restY,
-              staffSpaceSize * 1.5,
-              staffSpaceSize,
-              note.duration.name,
-              noteColor,
+          // Ledger lines.
+          for (final y in n.ledgerYs) {
+            canvas.drawRect(
+              Rect.fromLTRB(
+                n.ledgerLeft,
+                y - ledgerT / 2,
+                n.ledgerRight,
+                y + ledgerT / 2,
+              ),
+              staffPaint,
             );
-          } else {
-            // Draw Note
-            final Pitch pitch = note.pitch!;
-            // Vertical position based on step formula:
-            // S = 4 is middle line (B4), S = 0 is bottom line (E4)
-            final double noteY =
-                staffCenterY - (pitch.step - 4) * (staffSpaceSize / 2);
-
-            // Draw Ledger Lines (if note is below C4 or above A5)
-            if (pitch.step <= -2) {
-              // Bottom ledger lines (e.g. C4 at step -2)
-              for (int stepIdx = -2; stepIdx >= pitch.step; stepIdx -= 2) {
-                double ledgerY =
-                    staffCenterY - (stepIdx - 4) * (staffSpaceSize / 2);
-                canvas.drawLine(
-                  Offset(noteX - 10, ledgerY),
-                  Offset(noteX + 10, ledgerY),
-                  linePaint,
-                );
-              }
-            } else if (pitch.step >= 10) {
-              // Top ledger lines (e.g. A5 at step 10)
-              for (int stepIdx = 10; stepIdx <= pitch.step; stepIdx += 2) {
-                double ledgerY =
-                    staffCenterY - (stepIdx - 4) * (staffSpaceSize / 2);
-                canvas.drawLine(
-                  Offset(noteX - 10, ledgerY),
-                  Offset(noteX + 10, ledgerY),
-                  linePaint,
-                );
-              }
-            }
-
-            // Draw Note Head (filled for quarter/eighth/sixteenth, open for whole/half)
-            final bool filled =
-                note.duration != NoteDuration.whole &&
-                note.duration != NoteDuration.half;
-            MusicGlyphs.paintNoteHead(
-              canvas,
-              noteX,
-              noteY,
-              staffSpaceSize * 1.2,
-              filled,
-              noteColor,
-            );
-
-            // Draw Stem (vertical line) if duration is shorter than a whole note
-            if (note.duration != NoteDuration.whole) {
-              final double stemHeight = staffSpaceSize * 3.5;
-              final bool stemUp =
-                  pitch.step <
-                  4; // Stem up for notes below middle line, down otherwise
-
-              final double stemX = stemUp
-                  ? noteX + (staffSpaceSize * 0.6)
-                  : noteX - (staffSpaceSize * 0.6);
-              final double stemEndY = stemUp
-                  ? noteY - stemHeight
-                  : noteY + stemHeight;
-
-              final Paint stemPaint = Paint()
-                ..color = noteColor
-                ..style = PaintingStyle.stroke
-                ..strokeWidth = 1.8;
-
-              canvas.drawLine(
-                Offset(stemX, noteY),
-                Offset(stemX, stemEndY),
-                stemPaint,
-              );
-
-              // Draw flag if note is eighth/sixteenth
-              if (note.duration == NoteDuration.eighth ||
-                  note.duration == NoteDuration.sixteenth) {
-                final double flagX = stemX;
-                final double flagStartY = stemEndY;
-                final double flagDirectionY = stemUp ? 1 : -1;
-
-                final Path flagPath = Path()
-                  ..moveTo(flagX, flagStartY)
-                  ..quadraticBezierTo(
-                    flagX + 8,
-                    flagStartY + 8 * flagDirectionY,
-                    flagX + 10,
-                    flagStartY + 14 * flagDirectionY,
-                  )
-                  ..quadraticBezierTo(
-                    flagX + 6,
-                    flagStartY + 10 * flagDirectionY,
-                    flagX,
-                    flagStartY + 4 * flagDirectionY,
-                  );
-
-                final Paint flagPaint = Paint()
-                  ..color = noteColor
-                  ..style = PaintingStyle.fill;
-
-                canvas.drawPath(flagPath, flagPaint);
-
-                // Add secondary flag for sixteenth notes
-                if (note.duration == NoteDuration.sixteenth) {
-                  final double shiftY = 6 * flagDirectionY;
-                  canvas.save();
-                  canvas.translate(0, shiftY);
-                  canvas.drawPath(flagPath, flagPaint);
-                  canvas.restore();
-                }
-              }
-            }
+          }
+          if (n.stem != null) {
+            canvas.drawRect(n.stem!, active ? hiPaint : stemPaint);
+          }
+          for (final g in n.glyphs) {
+            drawGlyph(g, glyphPaint(g, active));
           }
         }
+
+        for (final beam in m.beams) {
+          final path = Path()..addPolygon(beam, true);
+          canvas.drawPath(path, stemPaint);
+        }
+      }
+      canvas.restore();
+    }
+
+    if (showPlaybackCursor && beat != null) {
+      final c = layout.cursorAt(beat);
+      if (c != null) {
+        canvas.drawRect(
+          Rect.fromLTWH(c.x - 0.1 * sp, c.middleY - 3.5 * sp, 0.2 * sp, 7 * sp),
+          Paint()..color = style.highlightColor.withValues(alpha: 0.55),
+        );
       }
     }
   }
 
   @override
-  bool shouldRepaint(covariant SheetMusicPainter oldDelegate) {
-    return !listEquals(oldDelegate.measures, measures) ||
-        oldDelegate.lineColor != lineColor ||
-        oldDelegate.noteColor != noteColor ||
-        oldDelegate.staffSpaceSize != staffSpaceSize;
-  }
+  bool shouldRepaint(covariant SheetMusicPainter oldDelegate) =>
+      !identical(oldDelegate.layout, layout) ||
+      oldDelegate.style != style ||
+      oldDelegate.showPlaybackCursor != showPlaybackCursor ||
+      oldDelegate.playbackBeat != playbackBeat;
 }
