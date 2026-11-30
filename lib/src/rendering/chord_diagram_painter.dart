@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:templum_music/src/models/musical_models.dart';
 
 class ChordDiagramPainter extends CustomPainter {
@@ -11,9 +11,9 @@ class ChordDiagramPainter extends CustomPainter {
 
   ChordDiagramPainter({
     required this.chord,
-    this.lineColor = Colors.black87,
+    this.lineColor = Color(0xDD000000),
     this.dotColor = const Color(0xFF4F46E5),
-    this.textColor = Colors.black87,
+    this.textColor = Color(0xDD000000),
     this.stringSpacing = 24.0,
     this.fretSpacing = 28.0,
   });
@@ -156,7 +156,7 @@ class ChordDiagramPainter extends CustomPainter {
       ..style = PaintingStyle.fill;
 
     final Paint borderPaint = Paint()
-      ..color = Colors.white
+      ..color = const Color(0xFFFFFFFF)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.5;
 
@@ -203,7 +203,7 @@ class ChordDiagramPainter extends CustomPainter {
           text: TextSpan(
             text: placement.finger.toString(),
             style: const TextStyle(
-              color: Colors.white,
+              color: Color(0xFFFFFFFF),
               fontSize: 10.0,
               fontWeight: FontWeight.bold,
             ),

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:templum_music/src/models/musical_models.dart';
 import 'package:templum_music/src/rendering/chord_diagram_painter.dart';
 
@@ -13,9 +13,9 @@ class ChordDiagramView extends StatelessWidget {
   const ChordDiagramView({
     super.key,
     required this.chord,
-    this.lineColor = Colors.black87,
+    this.lineColor = Color(0xDD000000),
     this.dotColor = const Color(0xFF4F46E5), // Indigo accent
-    this.textColor = Colors.black87,
+    this.textColor = Color(0xDD000000),
     this.width = 180.0,
     this.height = 220.0,
   });

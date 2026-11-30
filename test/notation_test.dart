@@ -1,8 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:templum_music/src/rendering/sheet_layout.dart';
 import 'package:templum_music/src/rendering/smufl/smufl.dart';
 import 'package:templum_music/templum_music.dart';
+
+import 'test_host.dart';
 
 List<Measure> _scale() => [
   Measure(
@@ -236,11 +238,7 @@ void main() {
     for (final clef in ClefType.values) {
       testWidgets('renders with $clef', (tester) async {
         await tester.pumpWidget(
-          MaterialApp(
-            home: Scaffold(
-              body: SheetMusicView(measures: _scale(), clef: clef),
-            ),
-          ),
+          TestHost(child: SheetMusicView(measures: _scale(), clef: clef)),
         );
         expect(find.byType(SheetMusicView), findsOneWidget);
         expect(tester.takeException(), isNull);
@@ -251,18 +249,14 @@ void main() {
       Note? tapped;
       final measures = _scale();
       await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: Align(
+        TestHost(child: Align(
               alignment: Alignment.topLeft,
               child: SheetMusicView(
                 measures: measures,
                 width: 600,
                 onNoteTap: (n, _) => tapped = n,
               ),
-            ),
-          ),
-        ),
+            )),
       );
       final layout = computeSheetLayout(
         measures: measures,

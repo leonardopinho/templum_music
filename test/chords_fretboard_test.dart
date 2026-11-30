@@ -1,6 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:templum_music/templum_music.dart';
+
+import 'test_host.dart';
 
 void main() {
   group('ChordDefinition.voicing', () {
@@ -90,14 +92,10 @@ void main() {
 
   testWidgets('CustomFretboard accepts activePositions', (tester) async {
     await tester.pumpWidget(
-      const MaterialApp(
-        home: Scaffold(
-          body: CustomFretboard(
+      const TestHost(child: CustomFretboard(
             highlightedNotes: [],
             activePositions: [TabPosition(5, 3), TabPosition(1, 0)],
-          ),
-        ),
-      ),
+          )),
     );
     expect(find.byType(CustomFretboard), findsOneWidget);
     expect(tester.takeException(), isNull);

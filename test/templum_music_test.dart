@@ -1,6 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:templum_music/templum_music.dart';
+
+import 'test_host.dart';
 
 void main() {
   group('templum_music Package Tests', () {
@@ -76,9 +78,7 @@ void main() {
       ];
 
       await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(body: SheetMusicView(measures: measures)),
-        ),
+        TestHost(child: SheetMusicView(measures: measures)),
       );
 
       expect(find.byType(CustomPaint), findsWidgets);
@@ -114,9 +114,7 @@ void main() {
       ];
 
       await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(body: TablatureView(measures: measures)),
-        ),
+        TestHost(child: TablatureView(measures: measures)),
       );
 
       expect(find.byType(CustomPaint), findsWidgets);
@@ -221,9 +219,7 @@ void main() {
       );
 
       await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(body: ChordDiagramView(chord: chord)),
-        ),
+        const TestHost(child: ChordDiagramView(chord: chord)),
       );
 
       expect(find.byType(CustomPaint), findsWidgets);
@@ -237,9 +233,7 @@ void main() {
         int? tappedFret;
 
         await tester.pumpWidget(
-          MaterialApp(
-            home: Scaffold(
-              body: CustomFretboard(
+          TestHost(child: CustomFretboard(
                 tuning: const ['E', 'A', 'D', 'G', 'B', 'E'],
                 startFret: 0,
                 endFret: 12,
@@ -249,9 +243,7 @@ void main() {
                   tappedString = string;
                   tappedFret = fret;
                 },
-              ),
-            ),
-          ),
+              )),
         );
 
         final gestureDetectorFinder = find.byType(GestureDetector);
@@ -276,18 +268,14 @@ void main() {
       'CustomFretboard renders with custom FretboardStyle configuration',
       (WidgetTester tester) async {
         await tester.pumpWidget(
-          const MaterialApp(
-            home: Scaffold(
-              body: CustomFretboard(
+          const TestHost(child: CustomFretboard(
                 highlightedNotes: ['C'],
                 style: FretboardStyle(
-                  woodColor: Colors.blueGrey,
-                  fretWireColor: Colors.amber,
-                  markerColor: Colors.pink,
+                  woodColor: Color(0xFF607D8B),
+                  fretWireColor: Color(0xFFFFC107),
+                  markerColor: Color(0xFFE91E63),
                 ),
-              ),
-            ),
-          ),
+              )),
         );
 
         expect(find.byType(CustomPaint), findsWidgets);
@@ -300,18 +288,14 @@ void main() {
         int? tappedFret;
 
         await tester.pumpWidget(
-          MaterialApp(
-            home: Scaffold(
-              body: CustomFretboard(
+          TestHost(child: CustomFretboard(
                 startFret: 5,
                 endFret: 12,
                 highlightedNotes: const ['A'],
                 onNoteTapped: (note, string, fret) {
                   tappedFret = fret;
                 },
-              ),
-            ),
-          ),
+              )),
         );
 
         final gestureDetectorFinder = find.byType(GestureDetector);

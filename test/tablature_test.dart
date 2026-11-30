@@ -1,7 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:templum_music/src/rendering/tablature_layout.dart';
 import 'package:templum_music/templum_music.dart';
+
+import 'test_host.dart';
 
 void main() {
   group('Tuning', () {
@@ -126,9 +128,7 @@ void main() {
       ),
     ];
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: Align(
+      TestHost(child: Align(
             alignment: Alignment.topLeft,
             child: TablatureView(
               measures: measures,
@@ -136,9 +136,7 @@ void main() {
               onNoteTap: (n, _) => tapped = n,
               onCellTap: (m, s, b) => cell = (m, s, b),
             ),
-          ),
-        ),
-      ),
+          )),
     );
     final l = computeTabLayout(
       measures: measures,

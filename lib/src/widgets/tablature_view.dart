@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:templum_music/src/models/musical_models.dart';
 import 'package:templum_music/src/rendering/measure_layout.dart';
 import 'package:templum_music/src/rendering/tablature_layout.dart';
@@ -40,9 +40,9 @@ class TablatureView extends StatelessWidget {
     super.key,
     required this.measures,
     this.tuning = Tuning.standardGuitar,
-    this.lineColor = Colors.black87,
-    this.numberColor = Colors.black,
-    this.backgroundColor = Colors.white,
+    this.lineColor = Color(0xDD000000),
+    this.numberColor = Color(0xFF000000),
+    this.backgroundColor = Color(0xFFFFFFFF),
     this.highlightColor = const Color(0xFF2563EB),
     this.stringSpacing = 14.0,
     this.stringCount,

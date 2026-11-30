@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:templum_music/src/models/musical_models.dart';
 import 'package:templum_music/src/rendering/fretboard_painter.dart';
 
@@ -48,7 +48,7 @@ class FretboardStyle {
     this.stringColor = const Color(0xFFCFD8DC),
     this.markerColor = const Color(0xFF4F46E5),
     this.rootMarkerColor = const Color(0xFFEF4444),
-    this.noteTextColor = Colors.white,
+    this.noteTextColor = Color(0xFFFFFFFF),
     this.glowColor = const Color(0xFF10B981),
     this.inlayDotColor = const Color(0x99B0BEC5), // grey/silver inlay dots
   });

@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:templum_music/src/models/musical_models.dart';
 import 'package:templum_music/src/widgets/custom_fretboard.dart';
 
@@ -73,7 +73,7 @@ class FretboardPainter extends CustomPainter {
     canvas.drawRect(fretboardRect, woodPaint);
 
     final Paint grainPaint = Paint()
-      ..color = Colors.black.withValues(alpha: 0.15)
+      ..color = const Color(0xFF000000).withValues(alpha: 0.15)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.0;
     for (double y = topMargin + 4; y < topMargin + fretboardHeight; y += 8) {
@@ -205,7 +205,7 @@ class FretboardPainter extends CustomPainter {
             ..style = PaintingStyle.fill;
 
           final Paint borderPaint = Paint()
-            ..color = Colors.white
+            ..color = const Color(0xFFFFFFFF)
             ..style = PaintingStyle.stroke
             ..strokeWidth = 2.0;
 
